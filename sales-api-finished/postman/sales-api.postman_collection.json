@@ -1,0 +1,445 @@
+{
+  "info": {
+    "name": "Sales API",
+    "description": "ทดสอบทุก endpoint ของ Sales API (FastAPI + SQLite)\n\nรันตามลำดับจากบนลงล่าง: request `Create sale` จะเก็บ id ไว้ในตัวแปร `saleId` ให้ request ถัดไปใช้\n\nตัวแปร `baseUrl` ค่าเริ่มต้นคือ http://127.0.0.1:8000",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000", "type": "string" },
+    { "key": "saleId", "value": "", "type": "string" },
+    { "key": "today", "value": "", "type": "string" }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('ตอบกลับภายใน 2 วินาที', function () {",
+          "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+          "});",
+          "pm.test('Content-Type เป็น JSON', function () {",
+          "    pm.response.to.have.header('Content-Type');",
+          "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('status = ok', function () {",
+                  "    pm.expect(pm.response.json()).to.eql({ status: 'ok' });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sales",
+      "item": [
+        {
+          "name": "Create sale",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product\": \"Coffee\",\n  \"qty\": 2,\n  \"price\": 45.5\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/sales", "host": ["{{baseUrl}}"], "path": ["sales"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('มี id เป็นตัวเลข', function () {",
+                  "    pm.expect(body.id).to.be.a('number');",
+                  "});",
+                  "pm.test('ข้อมูลตรงกับที่ส่งไป', function () {",
+                  "    pm.expect(body.product).to.eql('Coffee');",
+                  "    pm.expect(body.qty).to.eql(2);",
+                  "    pm.expect(body.price).to.eql(45.5);",
+                  "});",
+                  "pm.collectionVariables.set('saleId', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create sale - missing field (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product\": \"Tea\",\n  \"qty\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/sales", "host": ["{{baseUrl}}"], "path": ["sales"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('แจ้งว่าขาด price', function () {",
+                  "    const fields = pm.response.json().detail.map(d => d.loc[d.loc.length - 1]);",
+                  "    pm.expect(fields).to.include('price');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create sale - wrong type (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product\": \"Tea\",\n  \"qty\": \"many\",\n  \"price\": 30\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/sales", "host": ["{{baseUrl}}"], "path": ["sales"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('แจ้งว่า qty ผิดชนิด', function () {",
+                  "    const fields = pm.response.json().detail.map(d => d.loc[d.loc.length - 1]);",
+                  "    pm.expect(fields).to.include('qty');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List sales",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/sales", "host": ["{{baseUrl}}"], "path": ["sales"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const list = pm.response.json();",
+                  "pm.test('ได้ array', function () {",
+                  "    pm.expect(list).to.be.an('array');",
+                  "});",
+                  "pm.test('ทุกแถวมีฟิลด์ครบ', function () {",
+                  "    list.forEach(s => pm.expect(s).to.have.all.keys('id', 'product', 'qty', 'price', 'paid', 'created_at'));",
+                  "});",
+                  "pm.test('เรียงตาม id จากน้อยไปมาก', function () {",
+                  "    const ids = list.map(s => s.id);",
+                  "    pm.expect(ids).to.eql([...ids].sort((a, b) => a - b));",
+                  "});",
+                  "pm.test('มีรายการที่เพิ่งสร้าง', function () {",
+                  "    const id = Number(pm.collectionVariables.get('saleId'));",
+                  "    pm.expect(list.map(s => s.id)).to.include(id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get sale by id",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/sales/{{saleId}}", "host": ["{{baseUrl}}"], "path": ["sales", "{{saleId}}"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const s = pm.response.json();",
+                  "pm.test('id ตรงกับที่สร้าง', function () {",
+                  "    pm.expect(s.id).to.eql(Number(pm.collectionVariables.get('saleId')));",
+                  "});",
+                  "pm.test('ข้อมูลถูกต้อง', function () {",
+                  "    pm.expect(s.product).to.eql('Coffee');",
+                  "    pm.expect(s.qty).to.eql(2);",
+                  "    pm.expect(s.price).to.eql(45.5);",
+                  "});",
+                  "pm.test('paid เริ่มต้นเป็น 0', function () {",
+                  "    pm.expect(s.paid).to.eql(0);",
+                  "});",
+                  "pm.test('created_at เป็นรูปแบบ YYYY-MM-DD HH:MM:SS', function () {",
+                  "    pm.expect(s.created_at).to.match(/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get sale - not found (404)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/sales/999999999", "host": ["{{baseUrl}}"], "path": ["sales", "999999999"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('detail = sale not found', function () {",
+                  "    pm.expect(pm.response.json().detail).to.eql('sale not found');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get sale - invalid id (422)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/sales/abc", "host": ["{{baseUrl}}"], "path": ["sales", "abc"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Daily report - today (Thai time)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/reports/daily?start={{today}}&end={{today}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "daily"],
+              "query": [
+                { "key": "start", "value": "{{today}}" },
+                { "key": "end", "value": "{{today}}" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// วันที่ปัจจุบันตามเวลาไทย (UTC+7) แบบ YYYY-MM-DD",
+                  "const thai = new Date(Date.now() + 7 * 60 * 60 * 1000);",
+                  "pm.collectionVariables.set('today', thai.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const rows = pm.response.json();",
+                  "const today = pm.collectionVariables.get('today');",
+                  "pm.test('มีแถวของวันนี้ 1 แถว', function () {",
+                  "    pm.expect(rows).to.be.an('array').with.lengthOf(1);",
+                  "    pm.expect(rows[0].date).to.eql(today);",
+                  "});",
+                  "pm.test('มีฟิลด์ date, orders, items, revenue', function () {",
+                  "    pm.expect(rows[0]).to.have.all.keys('date', 'orders', 'items', 'revenue');",
+                  "});",
+                  "pm.test('นับรายการที่เพิ่งสร้างแล้ว', function () {",
+                  "    pm.expect(rows[0].orders).to.be.at.least(1);",
+                  "    pm.expect(rows[0].items).to.be.at.least(2);",
+                  "    pm.expect(rows[0].revenue).to.be.at.least(91);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daily report - no sales in range",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/reports/daily?start=2000-01-01&end=2000-01-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "daily"],
+              "query": [
+                { "key": "start", "value": "2000-01-01" },
+                { "key": "end", "value": "2000-01-31" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('ได้ array ว่าง', function () {",
+                  "    pm.expect(pm.response.json()).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daily report - start after end (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/reports/daily?start=2026-12-31&end=2026-12-01",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "daily"],
+              "query": [
+                { "key": "start", "value": "2026-12-31" },
+                { "key": "end", "value": "2026-12-01" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('detail บอกเหตุผล', function () {",
+                  "    pm.expect(pm.response.json().detail).to.eql('start must be on or before end');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daily report - missing params (422)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/reports/daily", "host": ["{{baseUrl}}"], "path": ["reports", "daily"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('แจ้งว่าขาด start และ end', function () {",
+                  "    const fields = pm.response.json().detail.map(d => d.loc[d.loc.length - 1]);",
+                  "    pm.expect(fields).to.include.members(['start', 'end']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daily report - invalid date (422)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/reports/daily?start=2026-13-01&end=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "daily"],
+              "query": [
+                { "key": "start", "value": "2026-13-01" },
+                { "key": "end", "value": "2026-12-31" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

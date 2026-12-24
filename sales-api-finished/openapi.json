@@ -1,0 +1,562 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sales API",
+    "description": "Small Sales API used in the AI Coding Agents course.\n\nAll times are stored in UTC. Reports group sales by Thai date (UTC+7).",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Health check",
+        "description": "Returns `{\"status\": \"ok\"}` when the API is up. Used by Docker/Kubernetes health probes.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "List sales",
+        "description": "Returns every sale, ordered by ID (oldest first).",
+        "operationId": "list_sales_sales_get",
+        "responses": {
+          "200": {
+            "description": "All sales",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SaleOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Sales Sales Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Create a sale",
+        "description": "Saves a new sale. `paid` starts at 0 and `created_at` is set by the server (UTC); neither can be sent in the body.",
+        "operationId": "create_sale_sales_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sale"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new sale with its ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales/{sale_id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Get one sale",
+        "description": "Returns the sale with this ID.",
+        "operationId": "get_sale_sales__sale_id__get",
+        "parameters": [
+          {
+            "name": "sale_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Sale ID",
+              "examples": [
+                1
+              ],
+              "title": "Sale Id"
+            },
+            "description": "Sale ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No sale with this ID",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "sale not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/daily": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Daily sales report",
+        "description": "Sales per day between `start` and `end` (inclusive), grouped by Thai date (UTC+7). Counts every sale, paid or not. Days with no sales are left out.",
+        "operationId": "daily_report_reports_daily_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First Thai date, YYYY-MM-DD",
+              "examples": [
+                "2026-12-01"
+              ],
+              "title": "Start"
+            },
+            "description": "First Thai date, YYYY-MM-DD"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last Thai date, YYYY-MM-DD",
+              "examples": [
+                "2026-12-31"
+              ],
+              "title": "End"
+            },
+            "description": "Last Thai date, YYYY-MM-DD"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One row per Thai date that has sales, ordered by date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DailySales"
+                  },
+                  "title": "Response Daily Report Reports Daily Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "start is after end",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "start must be on or before end"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DailySales": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "description": "Thai date (UTC+7), YYYY-MM-DD",
+            "examples": [
+              "2026-12-21"
+            ]
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders",
+            "description": "Number of sales (paid and unpaid)",
+            "examples": [
+              3
+            ]
+          },
+          "items": {
+            "type": "integer",
+            "title": "Items",
+            "description": "Total qty",
+            "examples": [
+              7
+            ]
+          },
+          "revenue": {
+            "type": "number",
+            "title": "Revenue",
+            "description": "Sum of qty x price, rounded to 2 decimals",
+            "examples": [
+              10500.0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "orders",
+          "items",
+          "revenue"
+        ],
+        "title": "DailySales",
+        "description": "Sales for one Thai date.",
+        "examples": [
+          {
+            "date": "2026-12-21",
+            "items": 7,
+            "orders": 3,
+            "revenue": 10500.0
+          }
+        ]
+      },
+      "ErrorOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "examples": [
+              "ok"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthOut"
+      },
+      "Sale": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "description": "Product name",
+            "examples": [
+              "Sensor A"
+            ]
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty",
+            "description": "Number of items sold",
+            "examples": [
+              2
+            ]
+          },
+          "price": {
+            "type": "number",
+            "title": "Price",
+            "description": "Price per item (THB)",
+            "examples": [
+              1500.0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "qty",
+          "price"
+        ],
+        "title": "Sale",
+        "description": "Data sent to create a sale.",
+        "examples": [
+          {
+            "price": 1500.0,
+            "product": "Sensor A",
+            "qty": 2
+          }
+        ]
+      },
+      "SaleCreated": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "description": "Product name",
+            "examples": [
+              "Sensor A"
+            ]
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty",
+            "description": "Number of items sold",
+            "examples": [
+              2
+            ]
+          },
+          "price": {
+            "type": "number",
+            "title": "Price",
+            "description": "Price per item (THB)",
+            "examples": [
+              1500.0
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "ID of the new sale",
+            "examples": [
+              1
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "qty",
+          "price",
+          "id"
+        ],
+        "title": "SaleCreated",
+        "description": "The sale that was just created.",
+        "examples": [
+          {
+            "id": 1,
+            "price": 1500.0,
+            "product": "Sensor A",
+            "qty": 2
+          }
+        ]
+      },
+      "SaleOut": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "description": "Product name",
+            "examples": [
+              "Sensor A"
+            ]
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty",
+            "description": "Number of items sold",
+            "examples": [
+              2
+            ]
+          },
+          "price": {
+            "type": "number",
+            "title": "Price",
+            "description": "Price per item (THB)",
+            "examples": [
+              1500.0
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "ID of the new sale",
+            "examples": [
+              1
+            ]
+          },
+          "paid": {
+            "type": "integer",
+            "title": "Paid",
+            "description": "1 if paid, 0 if not paid",
+            "examples": [
+              0
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "When the sale was created, UTC, format YYYY-MM-DD HH:MM:SS",
+            "examples": [
+              "2026-12-21 03:15:42"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "qty",
+          "price",
+          "id",
+          "paid",
+          "created_at"
+        ],
+        "title": "SaleOut",
+        "description": "A stored sale.",
+        "examples": [
+          {
+            "created_at": "2026-12-21 03:15:42",
+            "id": 1,
+            "paid": 0,
+            "price": 1500.0,
+            "product": "Sensor A",
+            "qty": 2
+          }
+        ]
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Check that the API is running."
+    },
+    {
+      "name": "Sales",
+      "description": "Create and read sales."
+    },
+    {
+      "name": "Reports",
+      "description": "Sales summaries."
+    }
+  ]
+}
